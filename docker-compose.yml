@@ -1,0 +1,16 @@
+services:
+  postgres:
+    image: postgres:17
+    container_name: solive_postgres
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: solive_user
+      POSTGRES_PASSWORD: solive_password
+      POSTGRES_DB: solive_db
+    ports:
+      - "5432:5432"
+    volumes:
+      - solive_postgres_data:/var/lib/postgresql/data
+
+volumes:
+  solive_postgres_data:
