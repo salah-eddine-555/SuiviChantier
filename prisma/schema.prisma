@@ -15,8 +15,31 @@ datasource db {
 enum Role {
     ADMIN
     CONDUCTEUR
-    CHEF_CHANITER
+    CHEF_CHANTIER
 }
+
+enum StatutChantier {
+  PLANIFIE
+  EN_COURS
+  SUSPENDU
+  TERMINE
+}
+
+enum Gravite {
+  FAIBLE
+  MOYENNE
+  CRITIQUE
+}
+
+enum StatutNonConformite {
+  OUVERTE
+  EN_CORRECTION
+  CLOTUREE
+}
+
+
+
+
 
 model User {
     id String @id @default(uuid())
@@ -24,10 +47,129 @@ model User {
     lastName String
     email String @unique
     password String
-    role Role @default(CHEF_CHANITER)
+    role Role @default(CHEF_CHANTIER)
     createdAt DateTime @default(now())
     updatedAt   DateTime @updatedAt  
 
+    chantiersCree Chantier[]  @relation("chantierCreateur")
+    affectations      AffectationChantier[]
+    rapportsRediges   RapportJournalier[]
+    incidentsDeclares NonConformite[]        @relation("IncidentDeclarant")
+    incidentsClotures NonConformite[]        @relation("IncidentClotureur")
+
+
+
+}
+//////////////////// Model Chantier
+model Chantier {
+    id            String         @id @default(uuid())
+    nom           String
+    description   String?
+    ville          String
+    adresse        String
+    dateDebut      DateTime
+    dateFinPrevue  DateTime
+    dateFinReelle  DateTime?
+    statut         StatutChantier @default(PLANIFIE)
+
+    createdAt DateTime @default(now())
+    updatedAt DateTime @updatedAt
+
+    createdById String?
+    createdBy   User? @relation("chantierCreateur", fields: [createdById], references: [id], onDelete: SetNull)
+
+    lots           LotTechnique[]
+    affectations   AffectationChantier[]
+    rapports       RapportJournalier[]
+    nonConformites NonConformite[]
 }
 
 
+/////////////// Lot Technique 
+model LotTechnique {
+    id String @id @default(uuid())
+    nom String
+    description String?
+    budgetPrevu Decimal @db.Decimal(12, 2)
+    avancement   Float    @default(0)
+    createdAt    DateTime @default(now())
+    updatedAt    DateTime @updatedAt
+
+    chantierId String   
+    chantier  Chantier @relation(fields : [chantierId], references: [id], onDelete: Cascade)
+    @@index([chantierId])
+
+}
+
+/////////////////// modal AffectationChantier 
+model AffectationChantier{
+    id String  @id @default(uuid())
+    dateAffectation DateTime @default(now())
+    dateFin DateTime?
+
+    userId String
+    user User @relation(fields: [userId], references: [id], onDelete: Restrict)
+
+    chantierId String
+    chantier Chantier @relation(fields: [chantierId], references: [id], onDelete: Restrict)
+
+    @@index([userId])
+    @@index([chantierId])
+
+}
+
+/////// Rapport Journaliser 
+model RapportJournalier {
+  id                 String   @id @default(uuid())
+  date               DateTime @default(now())
+  meteo              String
+  effectifPresent    Int
+  avancementConstate Float
+  commentaire        String?
+
+  createdAt          DateTime @default(now())
+  updatedAt          DateTime @updatedAt
+
+
+  chantierId         String
+  chantier           Chantier @relation(fields: [chantierId], references: [id], onDelete: Restrict)
+
+  userId             String
+  user               User     @relation(fields: [userId], references: [id], onDelete: Restrict)
+
+  @@index([chantierId])
+  @@index([userId])
+  @@index([date])
+}
+
+
+//////// Non Confirmite
+model NonConformite {
+  id                String              @id @default(uuid())
+  titre             String
+  description       String
+  gravite           Gravite
+  statut            StatutNonConformite @default(OUVERTE)
+
+  commentaireCloture String?
+  dateDeclaration   DateTime            @default(now())
+  dateCloture       DateTime?
+
+  createdAt         DateTime            @default(now())
+  updatedAt         DateTime            @updatedAt
+
+
+  chantierId        String
+  chantier          Chantier            @relation(fields: [chantierId], references: [id], onDelete: Restrict)
+
+  declareParId      String
+  declarePar        User                @relation("IncidentDeclarant", fields: [declareParId], references: [id], onDelete: Restrict)
+
+  clotureParId      String?
+  cloturePar        User?               @relation("IncidentClotureur", fields: [clotureParId], references: [id], onDelete: SetNull)
+
+  @@index([chantierId])
+  @@index([declareParId])
+  @@index([clotureParId])
+  @@index([statut])
+}
